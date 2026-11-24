@@ -1,18 +1,18 @@
 # Gon Compressor
 
-A File Compression software that helps zip/Unzip files using these 2 algorithms:
+A Java desktop application that compresses and restores individual files using two algorithms. It writes custom `.huffz` and `.LmZWp` formats, not ZIP archives:
 
-1. Huffmans Code
-2. Lempel-Ziv-Wells algorithm
+1. Huffman coding
+2. Lempel-Ziv-Welch algorithm
 
-# About Huffmans Code
+# About Huffman coding
 
 The Huffmans algo creates a 1-1 mapping for each byte of the input file 
 and replaces each byte with the mapped bit sequence. For this you need 
 to store a dictionary that describes each 1-1 mapping of input byte and
 binary sequence.(which needs extraspace)
 
-# About Lempel-Ziv-Wells
+# About Lempel-Ziv-Welch
 
 Unlike Huffmans code LZW dont need an extra dictionary to be saved. Also
 LZW does not create a mapping to byte to bin sequence. It creates mapping
@@ -40,13 +40,6 @@ mvn -version
 
 ## Building and Running
 
-### Directly Run the jar file
-I have included the already build jar file. You can run it simply if you dont want to build
-```bash
-java -jar file-compression-2.0-SNAPSHOT-jar-with-dependencies.jar
-```
-
-
 ### Build and Run the project Using Maven
 ```bash
 mvn clean package
@@ -59,3 +52,11 @@ After building with Maven, you can run the JAR:
 ```bash
 java -jar target/file-compression-2.0-SNAPSHOT-jar-with-dependencies.jar
 ```
+
+## Reliability and project status
+
+Compression and decompression close their input/output streams on both success and failure. Decompression preserves an existing destination by choosing a numbered filename and reports that actual output path.
+
+The suite covers algorithm round trips, archive headers, output-name collisions, and stream lifetime. Descriptor regression tests run on Linux; Swing UI tests need a graphical environment. Run `mvn test` for the repository suite; a successful algorithm test run alone does not validate desktop behavior or packaging.
+
+This remains a portfolio project. Archive header validation, corrupt/truncated data handling, output-size limits, desktop acceptance tests, and a repeatable packaged release need further work before production use. No prebuilt JAR is included in the source tree; build the executable JAR using Maven.

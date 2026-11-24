@@ -4,10 +4,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import prog.util.ByteReader;
-import prog.util.ByteWriter;
 
 import java.io.*;
-import java.lang.reflect.Method;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -93,15 +91,10 @@ class HuffmanCompressorTest {
             writer.write("ABC");
         }
 
-        // Use reflection to access private method
         HuffmanCompressor compressor = new HuffmanCompressor(inputFile.getAbsolutePath());
-        Method writeTableSize = HuffmanCompressor.class.getDeclaredMethod("writeTableSize");
-        writeTableSize.setAccessible(true);
+        compressor.compress();
 
-        // Invoke the method (it now uses instance fields calculated from "ABC")
-        writeTableSize.invoke(compressor);
-
-        // Read back the result from the output file
+        // Inspect the archive produced through the public API
         String outputFile = inputFile.getAbsolutePath() + ".huffz";
         ByteReader reader = new ByteReader(outputFile);
         int tableSize = reader.readInt();
@@ -118,18 +111,10 @@ class HuffmanCompressorTest {
             writer.write("AB");
         }
 
-        // Use reflection to access private methods
         HuffmanCompressor compressor = new HuffmanCompressor(inputFile.getAbsolutePath());
-        Method writeTableSize = HuffmanCompressor.class.getDeclaredMethod("writeTableSize");
-        writeTableSize.setAccessible(true);
-        Method writeFrequencyTable = HuffmanCompressor.class.getDeclaredMethod("writeFrequencyTable");
-        writeFrequencyTable.setAccessible(true);
+        compressor.compress();
 
-        // Invoke the methods (they now use instance fields calculated from "AB")
-        writeTableSize.invoke(compressor);
-        writeFrequencyTable.invoke(compressor);
-
-        // Read back the result from the output file
+        // Inspect the archive produced through the public API
         String outputFile = inputFile.getAbsolutePath() + ".huffz";
         ByteReader reader = new ByteReader(outputFile);
         reader.readInt(); // Skip table size
@@ -159,21 +144,10 @@ class HuffmanCompressorTest {
             writer.write("AB");
         }
 
-        // Use reflection to access private methods
         HuffmanCompressor compressor = new HuffmanCompressor(inputFile.getAbsolutePath());
-        Method writeTableSize = HuffmanCompressor.class.getDeclaredMethod("writeTableSize");
-        writeTableSize.setAccessible(true);
-        Method writeFrequencyTable = HuffmanCompressor.class.getDeclaredMethod("writeFrequencyTable");
-        writeFrequencyTable.setAccessible(true);
-        Method writeExtraBits = HuffmanCompressor.class.getDeclaredMethod("writeExtraBits");
-        writeExtraBits.setAccessible(true);
+        compressor.compress();
 
-        // Invoke the methods (they now use instance fields calculated from "AB")
-        writeTableSize.invoke(compressor);
-        writeFrequencyTable.invoke(compressor);
-        writeExtraBits.invoke(compressor);
-
-        // Read back the result from the output file
+        // Inspect the archive produced through the public API
         String outputFile = inputFile.getAbsolutePath() + ".huffz";
         ByteReader reader = new ByteReader(outputFile);
         reader.readInt(); // Skip table size
@@ -198,21 +172,10 @@ class HuffmanCompressorTest {
             writer.write("A");
         }
 
-        // Use reflection to access private methods
         HuffmanCompressor compressor = new HuffmanCompressor(inputFile.getAbsolutePath());
-        Method writeTableSize = HuffmanCompressor.class.getDeclaredMethod("writeTableSize");
-        writeTableSize.setAccessible(true);
-        Method writeFrequencyTable = HuffmanCompressor.class.getDeclaredMethod("writeFrequencyTable");
-        writeFrequencyTable.setAccessible(true);
-        Method writeExtraBits = HuffmanCompressor.class.getDeclaredMethod("writeExtraBits");
-        writeExtraBits.setAccessible(true);
+        compressor.compress();
 
-        // Invoke the methods (they now use instance fields calculated from "A")
-        writeTableSize.invoke(compressor);
-        writeFrequencyTable.invoke(compressor);
-        writeExtraBits.invoke(compressor);
-
-        // Read back the result from the output file
+        // Inspect the archive produced through the public API
         String outputFile = inputFile.getAbsolutePath() + ".huffz";
         ByteReader reader = new ByteReader(outputFile);
         reader.readInt(); // Skip table size

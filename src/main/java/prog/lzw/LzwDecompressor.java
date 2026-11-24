@@ -47,16 +47,6 @@ public class LzwDecompressor implements Decompressor {
 	private String bitBuffer;
 
 	/**
-	 * Byte reader for the compressed file
-	 */
-	private ByteReader byteReader;
-
-	/**
-	 * Byte writer for the decompressed output file
-	 */
-	private ByteWriter byteWriter;
-
-	/**
 	 * Constructor that takes a compressed file path
 	 * @param compressedFilePath The path to the compressed file to be decompressed
 	 */
@@ -69,13 +59,6 @@ public class LzwDecompressor implements Decompressor {
 		this.bitBuffer = "";
 		this.byteToBinaryLookup = CommonUtil.createByteToBinaryLookupTable();
 
-		try {
-			this.byteReader = new ByteReader(compressedFilePath);
-			this.byteWriter = new ByteWriter(outputFilePath);
-		} catch (IOException e) {
-			logger.error("Failed to initialize byte reader and writer: {}", e.getMessage());
-			throw new RuntimeException("Failed to initialize byte reader and writer: " + e.getMessage());
-		}
 	}
 
 	/**
@@ -84,9 +67,9 @@ public class LzwDecompressor implements Decompressor {
 	 * @param text The text to write
 	 * @throws IOException If writing fails
 	 */
-	private void writeString(String text) throws IOException {
+	private void writeString(String text, ByteWriter writer) throws IOException {
 		for (char ch : text.toCharArray()) {
-			this.byteWriter.writeByte((byte) ch);
+			writer.writeByte((byte) ch);
 		}
 	}
 
@@ -144,13 +127,15 @@ public class LzwDecompressor implements Decompressor {
 		String newEntry;
 		Map<Integer, String> dictionary = LzwUtils.initializeDecompressionDictionary();
 
-		try {
+		try (ByteReader reader = new ByteReader(compressedFilePath);
+		     ByteWriter writer = new ByteWriter(outputFilePath)) {
+			bitBuffer = "";
 			Byte currentByte;
-			bitSize = this.byteReader.readInt();
+			bitSize = reader.readInt();
 			logger.debug("Reading compressed data with bit size: {}", bitSize);
 
 			// Read initial bits to get first code
-			while ((currentByte = this.byteReader.readNextByte()) != null) {
+			while ((currentByte = reader.readNextByte()) != null) {
 				bitBuffer += byteToBinaryLookup[CommonUtil.byteToUnsignedInt(currentByte)];
 				if (bitBuffer.length() >= bitSize)
 					break;
@@ -164,13 +149,13 @@ public class LzwDecompressor implements Decompressor {
 			}
 
 			String previousEntry = "" + (char) code;
-			writeString(previousEntry);
+			writeString(previousEntry, writer);
 
 			// Process remaining codes
 			while (true) {
 				// Fill buffer with enough bits for next code
 				while (bitBuffer.length() < bitSize) {
-					currentByte = this.byteReader.readNextByte();
+					currentByte = reader.readNextByte();
 					if (currentByte == null) break;
 					bitBuffer += byteToBinaryLookup[CommonUtil.byteToUnsignedInt(currentByte)];
 				}
@@ -187,7 +172,7 @@ public class LzwDecompressor implements Decompressor {
 					currentEntry = previousEntry + previousEntry.charAt(0);
 				}
 
-				writeString(currentEntry);
+				writeString(currentEntry, writer);
 
 				if (dictionaryMemorySize < Constants.MAX_DICTIONARY_MEMORY_SIZE) {
 					newEntry = previousEntry + currentEntry.charAt(0);
@@ -214,5 +199,10 @@ public class LzwDecompressor implements Decompressor {
 	@Override
 	public void decompress() {
 		decompressFile();
+	}
+
+	/** Returns the actual destination, including any collision-avoidance suffix. */
+	public String getOutputFilePath() {
+		return outputFilePath;
 	}
 }

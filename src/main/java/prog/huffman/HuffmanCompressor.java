@@ -50,17 +50,6 @@ public class HuffmanCompressor implements Compressor {
 	 */
 	private HuffmanNode huffmanTree;
 
-
-	/**
-	 * Byte reader for the input file
-	 */
-	private ByteReader byteReader;
-
-	/**
-	 * Byte writer for the output file
-	 */
-	private ByteWriter byteWriter;
-
 	/**
 	 * Constructor that takes a file path and generates Huffman codes and frequency
 	 * @param inputFilePath The path to the file to be compressed
@@ -80,14 +69,6 @@ public class HuffmanCompressor implements Compressor {
 		this.huffmanTree = HuffmanUtils.buildHuffmanTree(frequency);
 		this.huffmanCodes = HuffmanUtils.generateHuffmanCodes(huffmanTree);
 
-		try {
-			this.byteReader = new ByteReader(inputFilePath);
-			this.byteWriter = new ByteWriter(outputFilePath);
-		} catch (IOException e) {
-			logger.error("Failed to initialize byte reader and writer: {}", e.getMessage());
-			throw new RuntimeException("Failed to initialize byte reader and writer: " + e.getMessage());
-		}
-
 		logger.debug("Huffman codes generated successfully");
 	}
 	/**********************************************************************************/
@@ -95,19 +76,19 @@ public class HuffmanCompressor implements Compressor {
 	/**
 	 * Step 1: Write the table size
 	 */
-	private void writeTableSize() throws IOException {
-		this.byteWriter.writeInt(HuffmanUtils.calculateUniqueByteCount(this.frequency));
+	private void writeTableSize(ByteWriter writer) throws IOException {
+		writer.writeInt(HuffmanUtils.calculateUniqueByteCount(this.frequency));
 	}
 
 	/**
 	 * Step 2: Write the frequency table
 	 */
-	private void writeFrequencyTable() throws IOException {
+	private void writeFrequencyTable(ByteWriter writer) throws IOException {
 		for (int i = 0; i < Constants.BYTE_VALUES_COUNT; i++) {
 			if (this.frequency[i] != 0) {
 				byte currentByte = (byte) i;
-				this.byteWriter.writeByte(currentByte);
-				this.byteWriter.writeInt(this.frequency[i]);
+				writer.writeByte(currentByte);
+				writer.writeInt(this.frequency[i]);
 			}
 		}
 	}
@@ -115,7 +96,7 @@ public class HuffmanCompressor implements Compressor {
 	/**
 	 * Step 3: Calculate and write extra bits needed for padding
 	 */
-	private void writeExtraBits() throws IOException {
+	private void writeExtraBits(ByteWriter writer) throws IOException {
 		int totalBinaryDigitsMod8 = 0;
 		for(int i = 0; i < Constants.BYTE_VALUES_COUNT; i++) {
 			if (this.huffmanCodes[i] != null) {
@@ -124,49 +105,50 @@ public class HuffmanCompressor implements Compressor {
 			}
 		}
 		int extraBits = (Constants.BITS_PER_BYTE - totalBinaryDigitsMod8) % Constants.BITS_PER_BYTE;
-		this.byteWriter.writeInt(extraBits);
+		writer.writeInt(extraBits);
 	}
 
 	/**
 	 * Step 4: Encode and write the compressed content using Huffman codes
 	 * Reads each byte from input, converts to its Huffman code, and writes compressed output
 	 */
-	private void encodeAndWriteContent() throws IOException {
+	private void encodeAndWriteContent(ByteReader reader, ByteWriter writer) throws IOException {
 		StringBuilder bitBuffer = new StringBuilder();
 		Byte currentByte;
 
-		while ((currentByte = this.byteReader.readNextByte()) != null) {
+		while ((currentByte = reader.readNextByte()) != null) {
 			String huffmanCodeOfCurrentByte = this.huffmanCodes[CommonUtil.byteToUnsignedInt(currentByte)];
 			bitBuffer.append(huffmanCodeOfCurrentByte);
 
 			while(bitBuffer.length() >= Constants.BITS_PER_BYTE) {
-				this.byteWriter.writeByte(CommonUtil.stringToByte(bitBuffer.substring(0, Constants.BITS_PER_BYTE)));
+				writer.writeByte(CommonUtil.stringToByte(bitBuffer.substring(0, Constants.BITS_PER_BYTE)));
 				bitBuffer.delete(0, Constants.BITS_PER_BYTE);
 			}
 		}
 
 		if (bitBuffer.length() != 0) {
-			this.byteWriter.writeByte(CommonUtil.stringToByte(bitBuffer.toString()));
+			writer.writeByte(CommonUtil.stringToByte(bitBuffer.toString()));
 		}
 	}
 
 	private void compressFile() {
 		logger.info("Compressing file: {} -> {}", inputFilePath, outputFilePath);
-		try {
+		try (ByteReader reader = new ByteReader(inputFilePath);
+		     ByteWriter writer = new ByteWriter(outputFilePath)) {
 			// Step1: Write the table size
 			logger.debug("Writing frequency table");
-			writeTableSize();
+			writeTableSize(writer);
 
 			// Step2: Write the table
-			writeFrequencyTable();
+			writeFrequencyTable(writer);
 
 			// Step3: Write extra bits needed for padding
 			logger.debug("Writing padding information");
-			writeExtraBits();
+			writeExtraBits(writer);
 
 			// Step4: Encode and write the compressed content
 			logger.debug("Encoding and writing compressed content");
-			encodeAndWriteContent();
+			encodeAndWriteContent(reader, writer);
 
 			logger.info("Compression completed successfully");
 		} catch (IOException e) {

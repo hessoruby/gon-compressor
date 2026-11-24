@@ -5,7 +5,6 @@ import org.slf4j.LoggerFactory;
 
 import prog.huffman.HuffmanDecompressor;
 import prog.lzw.LzwDecompressor;
-import prog.util.Constants;
 
 import javax.swing.*;
 import java.io.File;
@@ -28,10 +27,7 @@ public class DecompressionHandler {
             HuffmanDecompressor decompressor = new HuffmanDecompressor(compressedFile.getPath());
             decompressor.decompress();
 
-            // Calculate output file path
-            String outputPath = compressedFile.getPath();
-            outputPath = outputPath.substring(0, outputPath.length() - Constants.HUFFMAN_FILE_EXTENSION.length());
-            File outputFile = new File(outputPath);
+            File outputFile = new File(decompressor.getOutputFilePath());
 
             logger.info("Huffman decompression completed successfully. Output: {}", outputFile.getPath());
 
@@ -57,10 +53,7 @@ public class DecompressionHandler {
             LzwDecompressor decompressor = new LzwDecompressor(compressedFile.getPath());
             decompressor.decompress();
 
-            // Calculate output file path
-            String outputPath = compressedFile.getPath();
-            outputPath = outputPath.substring(0, outputPath.length() - Constants.LZW_FILE_EXTENSION.length());
-            File outputFile = new File(outputPath);
+            File outputFile = new File(decompressor.getOutputFilePath());
 
             logger.info("LZW decompression completed successfully. Output: {}", outputFile.getPath());
 
@@ -74,14 +67,14 @@ public class DecompressionHandler {
         }
     }
 
-    private void showSuccessDialog(String message) {
+    protected void showSuccessDialog(String message) {
         JOptionPane.showMessageDialog(null,
                 message,
                 "Decompression Complete",
                 JOptionPane.INFORMATION_MESSAGE);
     }
 
-    private void showErrorDialog(String message) {
+    protected void showErrorDialog(String message) {
         JOptionPane.showMessageDialog(null,
                 message,
                 "Decompression Error",

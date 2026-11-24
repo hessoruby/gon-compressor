@@ -37,16 +37,6 @@ public class HuffmanDecompressor implements Decompressor {
 	private final String outputFilePath;
 
 	/**
-	 * Byte reader for the compressed file
-	 */
-	private ByteReader byteReader;
-
-	/**
-	 * Byte writer for the decompressed output file
-	 */
-	private ByteWriter byteWriter;
-
-	/**
 	 * Root node of the Huffman tree
 	 */
 	private HuffmanNode huffmanTreeRoot;
@@ -62,14 +52,6 @@ public class HuffmanDecompressor implements Decompressor {
 		this.outputFilePath = FileUtils.getUniqueFilePath(compressedFilePath.substring(0,
 			compressedFilePath.length() - Constants.HUFFMAN_FILE_EXTENSION.length()));
 		this.huffmancodeToByteMap = generateHuffmanCodesFromZipFile(compressedFilePath);
-
-		try {
-			this.byteReader = new ByteReader(compressedFilePath);
-			this.byteWriter = new ByteWriter(outputFilePath);
-		} catch (IOException e) {
-			logger.error("Failed to initialize byte reader and writer: {}", e.getMessage());
-			throw new RuntimeException("Failed to initialize byte reader and writer: " + e.getMessage());
-		}
 
 		logger.debug("Huffman code mapping generated successfully");
 	}
@@ -107,8 +89,8 @@ public class HuffmanDecompressor implements Decompressor {
 	 * @return The number of unique byte values in the original file
 	 * @throws IOException If reading fails
 	 */
-	private int getUniqueCharCount() throws IOException {
-		return this.byteReader.readInt();
+	private int getUniqueCharCount(ByteReader reader) throws IOException {
+		return reader.readInt();
 	}
 
 	/**
@@ -121,13 +103,13 @@ public class HuffmanDecompressor implements Decompressor {
 	 * @return The number of padding bits (0-7) used in compression
 	 * @throws IOException If reading fails
 	 */
-	private int getExtraBits(int uniqueCharCount) throws IOException {
+	private int getExtraBits(ByteReader reader, int uniqueCharCount) throws IOException {
 		int i;
 		for (i = 0; i < uniqueCharCount; i++) {
-			this.byteReader.readNextByte();
-			this.byteReader.readInt();
+			reader.readNextByte();
+			reader.readInt();
 		}
-		return this.byteReader.readInt();
+		return reader.readInt();
 	}
 
 	/**
@@ -139,11 +121,11 @@ public class HuffmanDecompressor implements Decompressor {
 	 * @param bitReader Buffer for accumulating and processing bits
 	 * @throws IOException If reading or writing fails
 	 */
-	private void processCompressedBytes(BitReader bitReader) throws IOException {
+	private void processCompressedBytes(BitReader bitReader, ByteReader reader, ByteWriter writer) throws IOException {
 		String[] byteToBinaryStrings = HuffmanUtils.createBinaryStringsForBytes();
 		HuffmanNode currentNode = huffmanTreeRoot;
 		while (true) {
-			Byte currentByte = this.byteReader.readNextByte();
+			Byte currentByte = reader.readNextByte();
 			if (currentByte == null) break;
 
 			int byteAsInt = CommonUtil.byteToUnsignedInt(currentByte);
@@ -158,7 +140,7 @@ public class HuffmanDecompressor implements Decompressor {
 					String currentCode = codeBuilder.toString();
 					Integer decodedByte = this.huffmancodeToByteMap.get(currentCode);
 					if (decodedByte != null) {
-						this.byteWriter.writeByte(decodedByte);
+						writer.writeByte(decodedByte);
 						codeFound = true;
 						bitReader.consume(currentCode.length());
 						break;
@@ -174,16 +156,17 @@ public class HuffmanDecompressor implements Decompressor {
 	 **************************************************************************************/
 	private void decompressFile() {
 		logger.info("Decompressing file: {} -> {}", compressedFilePath, outputFilePath);
-		try {
+		try (ByteReader reader = new ByteReader(compressedFilePath);
+		     ByteWriter writer = new ByteWriter(outputFilePath)) {
 			// Step1: Read the unique char count
 			logger.debug("Reading frequency table");
-			int uniqueCharCount = getUniqueCharCount();
+			int uniqueCharCount = getUniqueCharCount(reader);
 			// Step2: Read the extra padding bits
-			int extraBits = getExtraBits(uniqueCharCount);
+			int extraBits = getExtraBits(reader, uniqueCharCount);
 			BitReader bitReader = new BitReader(extraBits);
 			// Step3: Process the compressed bytes
 			logger.debug("Decoding compressed content");
-			processCompressedBytes(bitReader);
+			processCompressedBytes(bitReader, reader, writer);
 			logger.info("Decompression completed successfully");
 		} catch (IOException e) {
 			logger.error("Failed to decompress file: {}", compressedFilePath, e);
@@ -201,5 +184,10 @@ public class HuffmanDecompressor implements Decompressor {
 	@Override
 	public void decompress() {
 		decompressFile();
+	}
+
+	/** Returns the actual destination, including any collision-avoidance suffix. */
+	public String getOutputFilePath() {
+		return outputFilePath;
 	}
 }

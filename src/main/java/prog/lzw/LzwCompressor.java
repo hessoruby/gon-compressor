@@ -22,7 +22,6 @@ public class LzwCompressor implements Compressor {
 	 */
 	private final String inputFilePath;
 
-
 	/**
 	 * Path to the output file that will be compressed
 	 * Example: "/home/user/document.txt.LmZWp"
@@ -43,16 +42,6 @@ public class LzwCompressor implements Compressor {
 	private String bitBuffer;
 
 	/**
-	 * Byte reader for the input file
-	 */
-	private ByteReader byteReader;
-
-	/**
-	 * Byte writer for the output file
-	 */
-	private ByteWriter byteWriter;
-
-	/**
 	 * Constructor that takes a file path and calculates the required bit size
 	 * @param inputFilePath The path to the file to be compressed
 	 */
@@ -69,13 +58,6 @@ public class LzwCompressor implements Compressor {
 		calculateBitSize();
 		logger.debug("Required bit size calculated: {} bits", bitSize);
 
-		try {
-			this.byteReader = new ByteReader(inputFilePath);
-			this.byteWriter = new ByteWriter(outputFilePath);
-		} catch (IOException e) {
-			logger.error("Failed to initialize byte reader and writer: {}", e.getMessage());
-			throw new RuntimeException("Failed to initialize byte reader and writer: " + e.getMessage());
-		}
 	}
 
 	/**
@@ -157,12 +139,13 @@ public class LzwCompressor implements Compressor {
 		String currentSequence = "";
 
 		logger.info("Compressing file: {} -> {}", this.inputFilePath, this.outputFilePath);
-		try {
+		try (ByteReader reader = new ByteReader(inputFilePath);
+		     ByteWriter writer = new ByteWriter(outputFilePath)) {
 			logger.debug("Writing bit size: {}", bitSize);
-			this.byteWriter.writeInt(bitSize);
+			writer.writeInt(bitSize);
 			Byte currentByte;
 			int unsignedByteValue;
-			while ((currentByte = this.byteReader.readNextByte()) != null) {
+			while ((currentByte = reader.readNextByte()) != null) {
 				unsignedByteValue = CommonUtil.byteToUnsignedInt(currentByte);
 
 				String nextSequence = currentSequence + (char) unsignedByteValue;
@@ -170,7 +153,7 @@ public class LzwCompressor implements Compressor {
 					currentSequence = nextSequence;
 				else {
 					bitBuffer += CommonUtil.integerToBinaryStringWithFixedLength(dictionary.get(currentSequence), bitSize);
-					flushCompleteBytesFromBuffer();
+					flushCompleteBytesFromBuffer(writer);
 
 					if (dictionaryMemorySize < Constants.MAX_DICTIONARY_MEMORY_SIZE) {
 						dictionary.put(nextSequence, dictionarySize++);
@@ -182,9 +165,9 @@ public class LzwCompressor implements Compressor {
 
 			if (!currentSequence.equals("")) {
 				bitBuffer += CommonUtil.integerToBinaryStringWithFixedLength(dictionary.get(currentSequence), bitSize);
-				flushCompleteBytesFromBuffer();
+				flushCompleteBytesFromBuffer(writer);
 				if (bitBuffer.length() >= 1) {
-					this.byteWriter.writeByte(CommonUtil.stringToByte(bitBuffer));
+					writer.writeByte(CommonUtil.stringToByte(bitBuffer));
 				}
 			}
 
@@ -199,9 +182,9 @@ public class LzwCompressor implements Compressor {
 	 * Flushes complete bytes from the bit buffer to the output writer.
 	 * Extracts and writes all complete 8-bit sequences from the buffer.
 	 */
-	private void flushCompleteBytesFromBuffer() throws IOException {
+	private void flushCompleteBytesFromBuffer(ByteWriter writer) throws IOException {
 		while (bitBuffer.length() >= Constants.BITS_PER_BYTE) {
-			this.byteWriter.writeByte(CommonUtil.stringToByte(bitBuffer.substring(0, Constants.BITS_PER_BYTE)));
+			writer.writeByte(CommonUtil.stringToByte(bitBuffer.substring(0, Constants.BITS_PER_BYTE)));
 			bitBuffer = bitBuffer.substring(Constants.BITS_PER_BYTE);
 		}
 	}
